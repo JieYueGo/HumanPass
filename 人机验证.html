@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="pageTitle">🔐 人机通行证</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{background:linear-gradient(135deg,#f5f7fc,#e9eef5);min-height:100vh;display:flex;justify-content:center;align-items:center;font-family:'Segoe UI',system-ui;padding:1.5rem;}
+        .card{max-width:540px;width:100%;background:rgba(255,255,255,0.96);border-radius:2rem;box-shadow:0 20px 35px -12px rgba(0,0,0,0.2);padding:2rem;border:1px solid rgba(255,255,255,0.5);text-align:center;position:relative;}
+        .lang-bar{position:absolute;top:1rem;right:1.5rem;}
+        .lang-bar a{font-size:0.75rem;color:#5b6e8c;text-decoration:none;cursor:pointer;padding:2px 8px;border-radius:4px;transition:background 0.15s;}
+        .lang-bar a:hover{background:#e2e8f0;}
+        h2{font-weight:600;font-size:1.8rem;background:linear-gradient(120deg,#1f2b3c,#2c4e6e);background-clip:text;color:transparent;margin-bottom:0.25rem;}
+        .sub{color:#5b6e8c;font-size:0.85rem;margin-bottom:1.5rem;}
+        .status-area{background:#f8fafc;border-radius:1.5rem;padding:1rem;margin:1.2rem 0;text-align:center;border:1px solid #e2edf2;}
+        .command-box{background:#0f172a;border-radius:1.2rem;padding:0.8rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:1rem 0;transition:all 0.2s;}
+        .command-text{font-family:'SF Mono','Fira Code',monospace;font-size:0.75rem;color:#a5f3c3;word-break:break-all;flex:1;}
+        .copy-btn{background:#2d3a4e;border:none;padding:0.4rem 1rem;border-radius:2rem;color:white;cursor:pointer;font-size:0.8rem;}
+        .copy-btn:hover{background:#3b4b63;}
+        .info-note{background:#f1f5f9;padding:0.7rem;border-radius:1rem;font-size:0.7rem;margin-top:0.5rem;color:#334155;}
+        .reset-btn{background:transparent;border:1px solid #cbd5e1;padding:0.3rem 1rem;border-radius:2rem;cursor:pointer;font-size:0.7rem;}
+        .footer{display:flex;justify-content:center;margin-top:1rem;}
+        .hidden{display:none !important;}
+        kbd{background:#eef2ff;border-radius:4px;padding:0 4px;font-family:monospace;}
+    </style>
+</head>
+<body>
+<div class="card" id="app">
+    <div class="lang-bar"><a id="langToggle" onclick="void 0">EN</a></div>
+    <h2 id="appTitle">🔐 人机通行证</h2>
+    <div class="sub" id="appSub">一键验证 · 自动通行</div>
+
+    <div class="status-area">
+        <div><span id="statusMsg">正在初始化验证链接...</span></div>
+    </div>
+
+    <div class="command-box hidden" id="commandBox">
+        <div class="command-text" id="commandDisplay"></div>
+        <button class="copy-btn" id="manualCopyBtn">📋 手动复制</button>
+    </div>
+
+    <div class="info-note" id="infoNote">💡 自动复制中，请等待提示...</div>
+
+    <div class="footer">
+        <button class="reset-btn" id="resetBtn">⟳ 重置验证状态</button>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- i18n ----------
+        var LANG_KEY = 'verify_lang';
+        var lang = localStorage.getItem(LANG_KEY) || 'zh';
+
+        var L10N = {
+            zh: {
+                'app.title': '\uD83D\uDD10 人机通行证',
+                'app.subtitle': '一键验证 \u00B7 自动通行',
+                'status.init': '正在初始化验证链接...',
+                'status.initInfo': '\uD83D\uDCA1 自动复制中，请等待提示...',
+                'status.fileProtocol': '\u26A0\uFE0F 检测到 file:// 协议，无法使用验证功能。<br>请使用 http:// 或 https:// 访问本页面。',
+                'status.fileProtocolInfo': '请部署到本地服务器 (如 npx http-server) 后重试。',
+                'status.verified': '\u2705 验证通过 \u00B7 安全通行已建立',
+                'status.verifiedInfo': '\uD83C\uDF89 验证已完成，无需任何操作。如需重新验证请点击重置。',
+                'status.unverified': '\u23F3 未验证 — 等待验证',
+                'status.unverifiedInfo': '请按 Win+R 粘贴刚才复制的命令并回车。',
+                'status.unverifiedInfoRedirect': '完成下方验证后将自动跳转回原网站。请按 Win+R 粘贴刚才复制的命令并回车。',
+                'password.alreadyVerified': '\u2705 已经验证通过，无需重复',
+                'password.tokenExpired': '\u274C 验证失败：令牌已失效，请返回原页面重置',
+                'password.successRedirect': '\u2705 验证成功！请返回原标签页，将自动跳转',
+                'password.success': '\u2705 验证成功！窗口即将关闭',
+                'password.mismatch': '\u274C 令牌不匹配，请复制最新命令',
+                'password.tipSuccess': '\u2705 验证成功！请手动关闭本标签页',
+                'password.tipFail': '\u274C 验证失败，请关闭本页面重试',
+                'copy.btn': '\uD83D\uDCCB 手动复制',
+                'copy.resetBtn': '\u27F3 重置验证状态',
+                'copy.alreadyVerified': '已验证，无需复制',
+                'copy.error': '初始化错误，请刷新页面',
+                'copy.successRedirect': '\u2705 验证链接已自动复制！请在另开的标签页中验证，验证后将自动跳转。',
+                'copy.successRedirectInfo': '\uD83D\uDD17 命令已复制，执行 Win+R → 粘贴 → 回车 完成验证后将自动返回原站。',
+                'copy.success': '\u2705 验证链接已自动复制！请按 Win+R 粘贴并回车。',
+                'copy.successInfo': '\uD83D\uDD17 命令已复制到剪贴板，执行 Win+R → 粘贴 → 回车 即可完成验证。',
+                'copy.failRedirect': '\u26A0\uFE0F 自动复制失败，请手动复制下方命令（验证后将自动跳转）。',
+                'copy.failRedirectInfo': '浏览器限制自动复制，请点击下方按钮手动复制命令。验证通过后将自动返回原站。',
+                'copy.fail': '\u26A0\uFE0F 自动复制失败，请手动复制下方命令。',
+                'copy.failInfo': '浏览器限制自动复制，请点击下方按钮手动复制。',
+                'copy.copied': '\u2705 命令已复制！请按 Win+R 执行。',
+                'copy.copyFail': '\u274C 复制失败，请手动选择链接复制',
+                'copy.copyFailAlert': '无法复制，请手动选中下方链接后 Ctrl+C 复制',
+                'lang.en': 'EN',
+            },
+            en: {
+                'app.title': '\uD83D\uDD10 Human Pass',
+                'app.subtitle': 'One-click Verify \u00B7 Auto Pass',
+                'status.init': 'Initializing verification link...',
+                'status.initInfo': '\uD83D\uDCA1 Auto-copying, please wait...',
+                'status.fileProtocol': '\u26A0\uFE0F Detected file:// protocol, verification unavailable.<br>Please use http:// or https:// to access this page.',
+                'status.fileProtocolInfo': 'Please deploy to a local server (e.g. npx http-server) and retry.',
+                'status.verified': '\u2705 Verified \u00B7 Secure Access Granted',
+                'status.verifiedInfo': '\uD83C\uDF89 Verification complete. No action needed. Click reset to re-verify.',
+                'status.unverified': '\u23F3 Unverified \u2014 Awaiting Verification',
+                'status.unverifiedInfo': 'Press Win+R, paste the command, and press Enter.',
+                'status.unverifiedInfoRedirect': 'Complete verification below to auto-redirect back. Press Win+R, paste, and press Enter.',
+                'password.alreadyVerified': '\u2705 Already verified, no need to repeat',
+                'password.tokenExpired': '\u274C Verification failed: token expired, please go back and reset',
+                'password.successRedirect': '\u2705 Verified! Return to the previous tab, it will redirect automatically',
+                'password.success': '\u2705 Verified! Window will close shortly',
+                'password.mismatch': '\u274C Token mismatch, please copy the latest command',
+                'password.tipSuccess': '\u2705 Verified! Please close this tab manually',
+                'password.tipFail': '\u274C Verification failed, please close and retry',
+                'copy.btn': '\uD83D\uDCCB Copy Manually',
+                'copy.resetBtn': '\u27F3 Reset Verification',
+                'copy.alreadyVerified': 'Already verified',
+                'copy.error': 'Initialization error, please refresh the page',
+                'copy.successRedirect': '\u2705 Verification link copied! Open it in a new tab to verify, then auto-redirect.',
+                'copy.successRedirectInfo': '\uD83D\uDD17 Command copied. Press Win+R \u2192 Paste \u2192 Enter to verify, then auto-return.',
+                'copy.success': '\u2705 Verification link copied! Press Win+R, paste, and press Enter.',
+                'copy.successInfo': '\uD83D\uDD17 Command copied to clipboard. Press Win+R \u2192 Paste \u2192 Enter to verify.',
+                'copy.failRedirect': '\u26A0\uFE0F Auto-copy failed. Copy the command below manually (auto-redirect after verify).',
+                'copy.failRedirectInfo': 'Browser blocked auto-copy. Click the button below to copy. Will auto-return after verification.',
+                'copy.fail': '\u26A0\uFE0F Auto-copy failed. Please copy the command below manually.',
+                'copy.failInfo': 'Browser blocked auto-copy. Click the button below to copy manually.',
+                'copy.copied': '\u2705 Command copied! Press Win+R to execute.',
+                'copy.copyFail': '\u274C Copy failed. Please select and copy the link manually.',
+                'copy.copyFailAlert': 'Cannot copy. Please select the link below and press Ctrl+C to copy.',
+                'lang.zh': '\u4E2D\u6587',
+            }
+        };
+
+        function t(k){ return (L10N[lang] && L10N[lang][k]) || k; }
+
+        var _uiState = 'init';
+        function _$(id){ return document.getElementById(id); }
+
+        function applyLanguage(){
+            _$('pageTitle').textContent = t('app.title');
+            _$('appTitle').textContent = t('app.title');
+            _$('appSub').textContent = t('app.subtitle');
+            _$('langToggle').textContent = lang === 'zh' ? t('lang.en') : t('lang.zh');
+            _$('manualCopyBtn').textContent = t('copy.btn');
+            _$('resetBtn').textContent = t('copy.resetBtn');
+            document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+            switch(_uiState){
+                case 'verified': _$('statusMsg').innerHTML = t('status.verified'); _$('infoNote').innerHTML = t('status.verifiedInfo'); break;
+                case 'unverified': _$('statusMsg').innerHTML = t('status.unverified'); _$('infoNote').innerHTML = hasPendingRedirect ? t('status.unverifiedInfoRedirect') : t('status.unverifiedInfo'); break;
+                case 'autocopy_ok': _$('statusMsg').innerHTML = hasPendingRedirect ? t('copy.successRedirect') : t('copy.success'); _$('infoNote').innerHTML = hasPendingRedirect ? t('copy.successRedirectInfo') : t('copy.successInfo'); break;
+                case 'autocopy_fail': _$('statusMsg').innerHTML = hasPendingRedirect ? t('copy.failRedirect') : t('copy.fail'); _$('infoNote').innerHTML = hasPendingRedirect ? t('copy.failRedirectInfo') : t('copy.failInfo'); break;
+                case 'file_protocol': _$('statusMsg').innerHTML = t('status.fileProtocol'); _$('infoNote').innerHTML = t('status.fileProtocolInfo'); break;
+                default: _$('statusMsg').innerHTML = t('status.init'); _$('infoNote').innerHTML = t('status.initInfo');
+            }
+        }
+
+        function toggleLang(){
+            lang = lang === 'zh' ? 'en' : 'zh';
+            localStorage.setItem(LANG_KEY, lang);
+            applyLanguage();
+            if(typeof commandBox !== 'undefined' && !commandBox.classList.contains('hidden')){
+                updateCommandDisplay();
+            }
+        }
+
+        // ---------- 1. 协议检查 ----------
+        if(window.location.protocol === 'file:'){
+            _uiState = 'file_protocol';
+            applyLanguage();
+            document.getElementById('langToggle').onclick = toggleLang;
+            return;
+        }
+
+        // ---------- 存储键名 ----------
+        const STORAGE_TOKEN = 'verify_token';
+        const STORAGE_VERIFIED = 'verify_verified';
+        localStorage.removeItem(STORAGE_VERIFIED);
+
+        // ---------- 辅助函数 ----------
+        function generateToken(){
+            return 'vt_' + Math.random().toString(36).substring(2,15) + Math.random().toString(36).substring(2,8) + Date.now().toString(36);
+        }
+        function getBaseUrl(){
+            const {protocol, host, pathname} = window.location;
+            return protocol + '//' + host + pathname;
+        }
+        function buildVerifyUrl(token){
+            var base = getBaseUrl();
+            var sep = base.indexOf('?') >= 0 ? '&' : '?';
+            return base + sep + 'password=' + encodeURIComponent(token);
+        }
+
+        // ---------- URL 参数 ----------
+        const urlParams = new URLSearchParams(window.location.search);
+        const incomingPassword = urlParams.get('password');
+        const returnUrl = urlParams.get('returnUrl');
+        const vtPending = urlParams.get('vt_pending');
+        const hasPendingRedirect = !!(returnUrl && vtPending);
+
+        // ---------- 密码验证窗口模式 ----------
+        if(incomingPassword){
+            applyLanguage();
+            const alreadyVerified = localStorage.getItem(STORAGE_VERIFIED) === 'true';
+            if(alreadyVerified){
+                showResultAndClose(t('password.alreadyVerified'), true);
+            } else {
+                const storedToken = localStorage.getItem(STORAGE_TOKEN);
+                if(!storedToken){
+                    showResultAndClose(t('password.tokenExpired'), false);
+                } else if(incomingPassword === storedToken){
+                    localStorage.setItem(STORAGE_VERIFIED, 'true');
+                    localStorage.removeItem(STORAGE_TOKEN);
+                    if(hasPendingRedirect){
+                        showResultAndClose(t('password.successRedirect'), true);
+                        return;
+                    }
+                    showResultAndClose(t('password.success'), true);
+                } else {
+                    showResultAndClose(t('password.mismatch'), false);
+                }
+            }
+            function showResultAndClose(msg, success){
+                const statusDiv = document.getElementById('statusMsg');
+                if(statusDiv) statusDiv.innerHTML = msg;
+                setTimeout(function(){
+                    try{ window.close(); }catch(e){}
+                    setTimeout(function(){
+                        if(!window.closed){
+                            const tip = document.createElement('div');
+                            tip.style.cssText = 'position:fixed;bottom:20px;left:20px;right:20px;background:#0f172a;color:white;padding:12px;border-radius:20px;text-align:center;z-index:9999;font-size:0.85rem';
+                            tip.innerHTML = success ? t('password.tipSuccess') : t('password.tipFail');
+                            document.body.appendChild(tip);
+                            setTimeout(function(){ tip.remove(); }, 4000);
+                        }
+                    },200);
+                },600);
+            }
+            document.getElementById('langToggle').onclick = toggleLang;
+            return;
+        }
+
+        // ---------- 主页面逻辑 ----------
+        const statusMsgSpan = document.getElementById('statusMsg');
+        const commandBox = document.getElementById('commandBox');
+        const commandDisplaySpan = document.getElementById('commandDisplay');
+        const manualCopyBtn = document.getElementById('manualCopyBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const infoNote = document.getElementById('infoNote');
+        var _isVerified = false;
+
+        function updateUI(isVerified){
+            _isVerified = isVerified;
+            _uiState = isVerified ? 'verified' : 'unverified';
+            if(isVerified){
+                statusMsgSpan.innerHTML = t('status.verified');
+                infoNote.innerHTML = t('status.verifiedInfo');
+                commandBox.classList.add('hidden');
+            } else {
+                statusMsgSpan.innerHTML = t('status.unverified');
+                infoNote.innerHTML = hasPendingRedirect ? t('status.unverifiedInfoRedirect') : t('status.unverifiedInfo');
+            }
+        }
+
+        function getCurrentSession(){
+            var token = localStorage.getItem(STORAGE_TOKEN);
+            if(!token){
+                token = generateToken();
+                localStorage.setItem(STORAGE_TOKEN, token);
+            }
+            return { isVerified: false, token: token };
+        }
+
+        function updateCommandDisplay(){
+            const { isVerified, token } = getCurrentSession();
+            if(isVerified){
+                commandDisplaySpan.innerText = t('copy.alreadyVerified');
+                return;
+            }
+            if(token){
+                commandDisplaySpan.innerText = buildVerifyUrl(token);
+            } else {
+                commandDisplaySpan.innerText = t('copy.error');
+            }
+        }
+
+        async function attemptAutoCopy(){
+            const { isVerified, token } = getCurrentSession();
+            if(isVerified){
+                statusMsgSpan.innerHTML = t('copy.alreadyVerified');
+                commandBox.classList.add('hidden');
+                return true;
+            }
+            if(!token){
+                statusMsgSpan.innerHTML = t('copy.error');
+                return false;
+            }
+            const verifyLink = buildVerifyUrl(token);
+            try{
+                await navigator.clipboard.writeText(verifyLink);
+                console.log('[自动复制] 成功:', verifyLink);
+                _uiState = 'autocopy_ok';
+                if(hasPendingRedirect){
+                    statusMsgSpan.innerHTML = t('copy.successRedirect');
+                    infoNote.innerHTML = t('copy.successRedirectInfo');
+                } else {
+                    statusMsgSpan.innerHTML = t('copy.success');
+                    infoNote.innerHTML = t('copy.successInfo');
+                }
+                commandBox.classList.add('hidden');
+                return true;
+            } catch(err){
+                console.warn('[自动复制] 失败，降级为手动复制', err);
+                _uiState = 'autocopy_fail';
+                if(hasPendingRedirect){
+                    statusMsgSpan.innerHTML = t('copy.failRedirect');
+                    infoNote.innerHTML = t('copy.failRedirectInfo');
+                } else {
+                    statusMsgSpan.innerHTML = t('copy.fail');
+                    infoNote.innerHTML = t('copy.failInfo');
+                }
+                updateCommandDisplay();
+                commandBox.classList.remove('hidden');
+                return false;
+            }
+        }
+
+        async function handleManualCopy(){
+            const { isVerified, token } = getCurrentSession();
+            if(isVerified){
+                statusMsgSpan.innerHTML = t('copy.alreadyVerified');
+                return;
+            }
+            if(!token){
+                statusMsgSpan.innerHTML = t('copy.error');
+                return;
+            }
+            const link = buildVerifyUrl(token);
+            try{
+                await navigator.clipboard.writeText(link);
+                statusMsgSpan.innerHTML = t('copy.copied');
+                const originalText = manualCopyBtn.innerText;
+                manualCopyBtn.innerText = '\u2713 ' + (lang === 'zh' ? '已复制' : 'Copied');
+                setTimeout(function(){
+                    manualCopyBtn.innerText = originalText;
+                    if(localStorage.getItem(STORAGE_VERIFIED) !== 'true'){
+                        statusMsgSpan.innerHTML = t('status.unverified');
+                    }
+                }, 1500);
+            } catch(err){
+                statusMsgSpan.innerHTML = t('copy.copyFail');
+                alert(t('copy.copyFailAlert'));
+            }
+        }
+
+        function resetSession(){
+            localStorage.removeItem(STORAGE_VERIFIED);
+            const newToken = generateToken();
+            localStorage.setItem(STORAGE_TOKEN, newToken);
+            updateUI(false);
+            attemptAutoCopy().catch(function(e){ console.warn(e); });
+        }
+
+        function onStorageChange(e){
+            if(e.key === STORAGE_VERIFIED){
+                const newVerified = e.newValue === 'true';
+                if(newVerified){
+                    if(hasPendingRedirect && returnUrl && vtPending){
+                        var sep = returnUrl.indexOf('?') >= 0 ? '&' : '?';
+                        window.location.href = returnUrl + sep + 'vt_result=' + encodeURIComponent(vtPending);
+                        return;
+                    }
+                    updateUI(true);
+                    commandBox.classList.add('hidden');
+                } else if(e.newValue === null && localStorage.getItem(STORAGE_VERIFIED) !== 'true'){
+                    updateUI(false);
+                    attemptAutoCopy();
+                }
+            }
+            if(e.key === STORAGE_TOKEN && localStorage.getItem(STORAGE_VERIFIED) !== 'true'){
+                if(!commandBox.classList.contains('hidden')){
+                    updateCommandDisplay();
+                }
+            }
+        }
+
+        async function init(){
+            applyLanguage();
+            const { isVerified } = getCurrentSession();
+            updateUI(isVerified);
+            if(!isVerified){
+                await attemptAutoCopy();
+            } else {
+                commandBox.classList.add('hidden');
+            }
+            document.getElementById('langToggle').onclick = toggleLang;
+            resetBtn.addEventListener('click', resetSession);
+            manualCopyBtn.addEventListener('click', handleManualCopy);
+            window.addEventListener('storage', onStorageChange);
+            // 轮询兜底：部分浏览器 storage 事件不可靠
+            var pollTimer = setInterval(function(){
+                if(localStorage.getItem(STORAGE_VERIFIED) === 'true'){
+                    clearInterval(pollTimer);
+                    if(hasPendingRedirect && returnUrl && vtPending){
+                        var sep = returnUrl.indexOf('?') >= 0 ? '&' : '?';
+                        window.location.href = returnUrl + sep + 'vt_result=' + encodeURIComponent(vtPending);
+                        return;
+                    }
+                    updateUI(true);
+                    commandBox.classList.add('hidden');
+                }
+            }, 500);
+        }
+
+        init();
+    })();
+</script>
+</body>
+</html>

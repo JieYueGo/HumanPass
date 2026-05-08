@@ -1,0 +1,11 @@
+{
+  "name": "human-verification",
+  "version": "1.0.0",
+  "description": "基于浏览器的轻量级人机验证方案，无需后端服务",
+  "scripts": {
+    "dev": "npx http-server -p 8080 -c-1",
+    "start": "npx http-server -p 8080 -c-1"
+  },
+  "keywords": ["human-verification", "captcha", "browser"],
+  "license": "MIT"
+}

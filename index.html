@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>演示站点 · 受保护页面</title>
+    <script src="/verify-redirect.js" data-page="/人机验证.html"></script>
+    <style>
+        body{font-family:'Segoe UI',system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#f0f4f8;}
+        .card{background:white;padding:3rem;border-radius:2rem;box-shadow:0 10px 30px rgba(0,0,0,0.08);text-align:center;max-width:500px;}
+        h1{color:#1a202c;font-size:2rem;margin:0 0 0.5rem;}
+        p{color:#4a5568;margin:0.5rem 0;}
+        .badge{display:inline-block;background:#48bb78;color:white;padding:0.25rem 0.75rem;border-radius:999px;font-size:0.75rem;margin-top:1rem;}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🎉 验证通过</h1>
+        <p>你已成功通过人机验证，这是受保护页面的内容。</p>
+        <p>刷新页面将重新要求验证。</p>
+        <div class="badge">🔒 已保护</div>
+    </div>
+</body>
+</html>
